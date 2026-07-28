@@ -24,7 +24,8 @@
       "supportsTablet": false,
       "infoPlist": {
         "NSCameraUsageDescription": "Camera access is required to capture cosmetic inspection photos.",
-        "NSMicrophoneUsageDescription": "Microphone access is required for the audio hardware test."
+        "NSMicrophoneUsageDescription": "Microphone access is required for the audio hardware test.",
+        "NSLocationWhenInUseUsageDescription": "Location access is required for the GPS connectivity test."
       }
     },
     "plugins": [
@@ -32,6 +33,12 @@
         "expo-camera",
         {
           "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera to capture cosmetic inspection photos."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow $(PRODUCT_NAME) to access location to run the GPS connectivity test."
         }
       ]
     ],
