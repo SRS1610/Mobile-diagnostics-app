@@ -11,6 +11,9 @@ build/
 *.tsbuildinfo
 out/
 
+# Next.js
+next-env.d.ts
+
 # Expo / React Native
 .expo/
 .expo-shared/
