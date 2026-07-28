@@ -1,12 +1,25 @@
 import type {
+  ButtonTestResult,
+  ConnectivityTestResult,
   DeviceModel,
   DeviceWithModel,
   DiagnosticSession,
+  HardwareTestResult,
   PaginatedResponse,
   PaginationQuery,
+  SensorTestResult,
 } from '@diagnostics/types';
 
 import type { ApiClient } from './client';
+
+/** apps/api's session detail/list endpoints always include device + every test-result category. */
+export interface DiagnosticSessionWithTests extends DiagnosticSession {
+  device: DeviceWithModel;
+  hardwareTests: HardwareTestResult[];
+  buttonTests: ButtonTestResult[];
+  sensorTests: SensorTestResult[];
+  connectivityTests: ConnectivityTestResult[];
+}
 
 export interface CreateDeviceModelInput {
   manufacturer: string;
@@ -73,15 +86,15 @@ export class DiagnosticSessionsApi {
   list(
     organizationId: string,
     query?: PaginationQuery & { status?: SessionStatusValue; deviceId?: string },
-  ): Promise<PaginatedResponse<DiagnosticSession>> {
+  ): Promise<PaginatedResponse<DiagnosticSessionWithTests>> {
     return this.client.get('/diagnostic-sessions', { organizationId, query: { ...query } });
   }
 
-  getById(organizationId: string, id: string): Promise<DiagnosticSession> {
+  getById(organizationId: string, id: string): Promise<DiagnosticSessionWithTests> {
     return this.client.get(`/diagnostic-sessions/${id}`, { organizationId });
   }
 
-  create(organizationId: string, input: CreateSessionInput): Promise<DiagnosticSession> {
+  create(organizationId: string, input: CreateSessionInput): Promise<DiagnosticSessionWithTests> {
     return this.client.post('/diagnostic-sessions', input, { organizationId });
   }
 
@@ -89,7 +102,7 @@ export class DiagnosticSessionsApi {
     organizationId: string,
     id: string,
     status: SessionStatusValue,
-  ): Promise<DiagnosticSession> {
+  ): Promise<DiagnosticSessionWithTests> {
     return this.client.patch(`/diagnostic-sessions/${id}/status`, { status }, { organizationId });
   }
 }

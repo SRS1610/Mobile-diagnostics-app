@@ -1,12 +1,43 @@
 import type {
   LoginRequest,
   LoginResponse,
+  Organization,
+  OrganizationSettings,
   RefreshTokenResponse,
   RegisterRequest,
   RegisterResponse,
 } from '@diagnostics/types';
 
 import type { ApiClient } from './client';
+
+export interface OrganizationWithSettings extends Organization {
+  settings: OrganizationSettings | null;
+}
+
+export interface UpdateOrganizationSettingsInput {
+  lowConfidenceReviewThreshold?: number;
+  requireReviewBeforeFinalization?: boolean;
+  defaultGradingRulesetVersion?: string;
+}
+
+export class OrganizationsApi {
+  constructor(private readonly client: ApiClient) {}
+
+  getCurrent(organizationId: string): Promise<OrganizationWithSettings> {
+    return this.client.get('/organizations/current', { organizationId });
+  }
+
+  getSettings(organizationId: string): Promise<OrganizationSettings> {
+    return this.client.get('/organizations/current/settings', { organizationId });
+  }
+
+  updateSettings(
+    organizationId: string,
+    input: UpdateOrganizationSettingsInput,
+  ): Promise<OrganizationSettings> {
+    return this.client.patch('/organizations/current/settings', input, { organizationId });
+  }
+}
 
 export class AuthApi {
   constructor(private readonly client: ApiClient) {}

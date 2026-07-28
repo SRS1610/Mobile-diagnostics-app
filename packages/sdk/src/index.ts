@@ -1,6 +1,12 @@
-import { AuthApi } from './auth';
+import { AuthApi, OrganizationsApi } from './auth';
 import { ApiClient, type ApiClientConfig } from './client';
-import { CosmeticInspectionsApi, ImageCaptureApi, ReviewerFeedbackApi } from './cosmetic';
+import {
+  CosmeticInspectionsApi,
+  ImageCaptureApi,
+  ModelVersionsApi,
+  RetrainingApi,
+  ReviewerFeedbackApi,
+} from './cosmetic';
 import { DeviceModelsApi, DevicesApi, DiagnosticSessionsApi } from './diagnostic-sessions';
 import { DashboardApi, ReportsApi } from './reports';
 import { ButtonTestsApi, ConnectivityTestsApi, HardwareTestsApi, SensorTestsApi } from './tests';
@@ -19,6 +25,7 @@ export * from './tests';
  */
 export class DiagnosticsSdk {
   readonly auth: AuthApi;
+  readonly organizations: OrganizationsApi;
   readonly deviceModels: DeviceModelsApi;
   readonly devices: DevicesApi;
   readonly diagnosticSessions: DiagnosticSessionsApi;
@@ -29,6 +36,8 @@ export class DiagnosticsSdk {
   readonly imageCapture: ImageCaptureApi;
   readonly cosmeticInspections: CosmeticInspectionsApi;
   readonly reviewerFeedback: ReviewerFeedbackApi;
+  readonly modelVersions: ModelVersionsApi;
+  readonly retrainingJobs: RetrainingApi;
   readonly reports: ReportsApi;
   readonly dashboard: DashboardApi;
 
@@ -36,6 +45,7 @@ export class DiagnosticsSdk {
     const client = new ApiClient(config);
 
     this.auth = new AuthApi(client);
+    this.organizations = new OrganizationsApi(client);
     this.deviceModels = new DeviceModelsApi(client);
     this.devices = new DevicesApi(client);
     this.diagnosticSessions = new DiagnosticSessionsApi(client);
@@ -46,6 +56,8 @@ export class DiagnosticsSdk {
     this.imageCapture = new ImageCaptureApi(client);
     this.cosmeticInspections = new CosmeticInspectionsApi(client);
     this.reviewerFeedback = new ReviewerFeedbackApi(client);
+    this.modelVersions = new ModelVersionsApi(client);
+    this.retrainingJobs = new RetrainingApi(client);
     this.reports = new ReportsApi(client);
     this.dashboard = new DashboardApi(client);
   }

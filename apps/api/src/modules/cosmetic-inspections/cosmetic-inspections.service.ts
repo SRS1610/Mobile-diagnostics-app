@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InspectionStatus, ModelStage } from '@prisma/client';
 
+import type { PaginationDto } from '../../common/dto/pagination.dto';
 import { PrismaService } from '../../database/prisma.service';
+import { deviceWithModelInclude } from '../../database/prisma.types';
 import { GradingService } from '../grading/grading.service';
 
 import { ReviewDecision, type ReviewInspectionDto } from './dto/review-inspection.dto';
@@ -12,6 +14,16 @@ const inspectionDetailInclude = {
   aiPrediction: true,
   gradingResult: true,
   captureSet: { include: { images: true } },
+} as const;
+
+const inspectionListInclude = {
+  aiPrediction: true,
+  gradingResult: true,
+  captureSet: {
+    include: {
+      session: { include: { device: { include: deviceWithModelInclude } } },
+    },
+  },
 } as const;
 
 @Injectable()
@@ -56,6 +68,39 @@ export class CosmeticInspectionsService {
       },
       include: inspectionDetailInclude,
     });
+  }
+
+  /** Powers the admin review-queue list — defaults to NEEDS_REVIEW when no status filter is given. */
+  async findAll(
+    organizationId: string,
+    pagination: PaginationDto,
+    filters: { status?: InspectionStatus } = {},
+  ) {
+    const where = {
+      organizationId,
+      status: filters.status ?? InspectionStatus.NEEDS_REVIEW,
+    };
+
+    const [items, totalItems] = await Promise.all([
+      this.prisma.cosmeticInspection.findMany({
+        where,
+        include: inspectionListInclude,
+        orderBy: { createdAt: 'desc' },
+        skip: pagination.skip,
+        take: pagination.take,
+      }),
+      this.prisma.cosmeticInspection.count({ where }),
+    ]);
+
+    return {
+      items,
+      meta: {
+        page: pagination.page,
+        pageSize: pagination.pageSize,
+        totalItems,
+        totalPages: Math.ceil(totalItems / pagination.pageSize),
+      },
+    };
   }
 
   async findOneOrThrow(organizationId: string, id: string) {
