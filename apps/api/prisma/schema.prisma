@@ -1,0 +1,751 @@
+// Prisma schema — single source of truth for the data model.
+// Enum values are kept in exact lockstep with packages/types/src/enums.ts;
+// if you change one, change the other and re-run `pnpm --filter api db:generate`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum RoleName {
+  SUPER_ADMIN
+  ORG_ADMIN
+  REVIEWER
+  TECHNICIAN
+  VIEWER
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum SessionStatus {
+  DRAFT
+  HARDWARE_TESTING
+  COSMETIC_CAPTURE
+  PENDING_REVIEW
+  COMPLETED
+  CANCELLED
+}
+
+enum TestStatus {
+  PENDING
+  RUNNING
+  PASSED
+  FAILED
+  SKIPPED
+  UNSUPPORTED
+}
+
+enum TestExecutionMode {
+  AUTOMATED
+  MANUAL
+  HYBRID
+}
+
+enum HardwareTestKey {
+  SCREEN_DISPLAY
+  TOUCHSCREEN_DIGITIZER
+  FRONT_CAMERA
+  REAR_CAMERA
+  SPEAKER
+  MICROPHONE
+  VIBRATION_MOTOR
+  BATTERY_HEALTH
+  CHARGING_PORT
+  FINGERPRINT_SENSOR
+  FACE_UNLOCK
+}
+
+enum ButtonKey {
+  POWER
+  VOLUME_UP
+  VOLUME_DOWN
+  HOME
+  MUTE_SWITCH
+  CAMERA_SHUTTER
+}
+
+enum SensorKey {
+  ACCELEROMETER
+  GYROSCOPE
+  PROXIMITY
+  AMBIENT_LIGHT
+  MAGNETOMETER
+  BAROMETER
+}
+
+enum ConnectivityKey {
+  WIFI
+  BLUETOOTH
+  CELLULAR
+  NFC
+  GPS
+  USB
+}
+
+enum ImagePose {
+  FRONT
+  BACK
+  TOP_EDGE
+  BOTTOM_EDGE
+  LEFT_EDGE
+  RIGHT_EDGE
+  SCREEN_CLOSEUP
+  CAMERA_MODULE_CLOSEUP
+  PORTS_CLOSEUP
+}
+
+enum DefectType {
+  CRACK
+  SCRATCH
+  DENT
+  CHIP
+  PAINT_WEAR
+  DISCOLORATION
+  HOUSING_DAMAGE
+  SCREEN_BURN_IN
+  DEAD_PIXEL
+  CORROSION
+  OTHER
+}
+
+enum DefectSeverity {
+  MINOR
+  MODERATE
+  SEVERE
+  CRITICAL
+}
+
+enum GradingLevel {
+  GRADE_A
+  GRADE_B
+  GRADE_C
+  GRADE_D
+  BROKEN
+}
+
+enum InspectionStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  NEEDS_REVIEW
+}
+
+enum ReviewStatus {
+  PENDING
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  OVERRIDDEN
+}
+
+enum ModelStage {
+  TRAINING
+  STAGING
+  CANARY
+  PRODUCTION
+  DEPRECATED
+  ARCHIVED
+}
+
+enum RetrainingJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum ReportStatus {
+  DRAFT
+  FINALIZED
+  ARCHIVED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  GRADE_OVERRIDE
+  REVIEW_APPROVE
+  REVIEW_REJECT
+  REPORT_FINALIZE
+  MODEL_PROMOTE
+  RETRAINING_TRIGGER
+}
+
+enum CommentEntityType {
+  DIAGNOSTIC_SESSION
+  COSMETIC_INSPECTION
+  GRADING_RESULT
+}
+
+// =============================================================================
+// TENANCY, IDENTITY, RBAC
+// =============================================================================
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  settings            OrganizationSettings?
+  memberships         Membership[]
+  deviceModels        DeviceModel[]
+  devices             Device[]
+  diagnosticSessions  DiagnosticSession[]
+  hardwareTestResults HardwareTestResult[]
+  buttonTestResults   ButtonTestResult[]
+  sensorTestResults   SensorTestResult[]
+  connectivityResults ConnectivityTestResult[]
+  imageCaptureSets    ImageCaptureSet[]
+  cosmeticImages      CosmeticImage[]
+  cosmeticInspections CosmeticInspection[]
+  detectedDefects     DetectedDefect[]
+  aiPredictions       AIPrediction[]
+  gradingResults      GradingResult[]
+  reviewerFeedback    ReviewerFeedback[]
+  reports             Report[]
+  auditLogs           AuditLog[]
+  comments            Comment[]
+
+  @@map("organizations")
+}
+
+/// Per-tenant configuration: grading thresholds, review policy, etc.
+model OrganizationSettings {
+  id                              String   @id @default(cuid())
+  organizationId                  String   @unique
+  lowConfidenceReviewThreshold    Float    @default(0.75)
+  requireReviewBeforeFinalization Boolean  @default(true)
+  defaultGradingRulesetVersion    String   @default("v1")
+  updatedAt                       DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("organization_settings")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships Membership[]
+
+  @@map("users")
+}
+
+/// Global, seeded reference table (SUPER_ADMIN/ORG_ADMIN/REVIEWER/TECHNICIAN/
+/// VIEWER). Kept as a table rather than a bare enum column on Membership so
+/// permissions can be extended per-role without a schema migration.
+model Role {
+  id          String   @id @default(cuid())
+  name        RoleName @unique
+  description String?
+  /// Flat list of permission strings, e.g. ["sessions:create", "grading:override"].
+  permissions Json     @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  memberships Membership[]
+
+  @@map("roles")
+}
+
+/// A user's role within one organization. A user can hold multiple
+/// memberships (one per organization) but exactly one role per membership.
+model Membership {
+  id             String           @id @default(cuid())
+  organizationId String
+  userId         String
+  roleId         String
+  status         MembershipStatus @default(INVITED)
+  invitedEmail   String?
+  invitedAt      DateTime?
+  joinedAt       DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id])
+
+  createdSessions     DiagnosticSession[]
+  reviewedGradings    GradingResult[]
+  reviewerFeedback    ReviewerFeedback[]
+  finalizedReports    Report[]
+  auditLogEntries     AuditLog[]
+  comments            Comment[]
+  triggeredRetraining RetrainingJob[]
+
+  @@unique([organizationId, userId])
+  @@map("memberships")
+}
+
+// =============================================================================
+// DEVICE CATALOG
+// =============================================================================
+
+model DeviceModel {
+  id                 String   @id @default(cuid())
+  organizationId     String
+  manufacturer       String
+  modelName          String
+  modelNumber        String
+  releaseYear        Int?
+  referenceImageUrls String[]
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  devices      Device[]
+
+  @@index([organizationId])
+  @@map("device_models")
+}
+
+model Device {
+  id                String   @id @default(cuid())
+  organizationId    String
+  deviceModelId     String
+  serialNumber      String?
+  imei              String?
+  color             String?
+  storageCapacityGb Int?
+  intakeNotes       String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deviceModel        DeviceModel         @relation(fields: [deviceModelId], references: [id])
+  diagnosticSessions DiagnosticSession[]
+
+  @@index([organizationId])
+  @@index([imei])
+  @@map("devices")
+}
+
+// =============================================================================
+// DIAGNOSTIC SESSIONS
+// =============================================================================
+
+model DiagnosticSession {
+  id                    String        @id @default(cuid())
+  organizationId        String
+  deviceId              String
+  status                SessionStatus @default(DRAFT)
+  createdByMembershipId String
+  startedAt             DateTime?
+  completedAt           DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  organization        Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  device              Device                   @relation(fields: [deviceId], references: [id])
+  createdByMembership Membership               @relation(fields: [createdByMembershipId], references: [id])
+  hardwareTests       HardwareTestResult[]
+  buttonTests         ButtonTestResult[]
+  sensorTests         SensorTestResult[]
+  connectivityTests   ConnectivityTestResult[]
+  captureSets         ImageCaptureSet[]
+  report              Report?
+  gradingResult       GradingResult?
+
+  @@index([organizationId])
+  @@index([deviceId])
+  @@map("diagnostic_sessions")
+}
+
+// =============================================================================
+// HARDWARE / BUTTON / SENSOR / CONNECTIVITY TEST RESULTS
+// =============================================================================
+
+model HardwareTestResult {
+  id                String            @id @default(cuid())
+  organizationId    String
+  sessionId         String
+  testKey           HardwareTestKey
+  executionMode     TestExecutionMode
+  status            TestStatus        @default(PENDING)
+  measuredValue     Float?
+  metadata          Json              @default("{}")
+  operatorConfirmed Boolean?
+  startedAt         DateTime          @default(now())
+  completedAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  session      DiagnosticSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("hardware_test_results")
+}
+
+model ButtonTestResult {
+  id                String            @id @default(cuid())
+  organizationId    String
+  sessionId         String
+  testKey           ButtonKey
+  executionMode     TestExecutionMode
+  status            TestStatus        @default(PENDING)
+  pressCount        Int               @default(0)
+  metadata          Json              @default("{}")
+  operatorConfirmed Boolean?
+  startedAt         DateTime          @default(now())
+  completedAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  session      DiagnosticSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("button_test_results")
+}
+
+model SensorTestResult {
+  id                String            @id @default(cuid())
+  organizationId    String
+  sessionId         String
+  testKey           SensorKey
+  executionMode     TestExecutionMode
+  status            TestStatus        @default(PENDING)
+  measuredValue     Float?
+  metadata          Json              @default("{}")
+  operatorConfirmed Boolean?
+  startedAt         DateTime          @default(now())
+  completedAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  session      DiagnosticSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("sensor_test_results")
+}
+
+model ConnectivityTestResult {
+  id                String            @id @default(cuid())
+  organizationId    String
+  sessionId         String
+  testKey           ConnectivityKey
+  executionMode     TestExecutionMode
+  status            TestStatus        @default(PENDING)
+  measuredValue     Float?
+  metadata          Json              @default("{}")
+  operatorConfirmed Boolean?
+  startedAt         DateTime          @default(now())
+  completedAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  session      DiagnosticSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("connectivity_test_results")
+}
+
+// =============================================================================
+// IMAGE CAPTURE + COSMETIC INSPECTION + GRADING
+// =============================================================================
+
+model ImageCaptureSet {
+  id             String      @id @default(cuid())
+  organizationId String
+  sessionId      String
+  isComplete     Boolean     @default(false)
+  requiredPoses  ImagePose[]
+  capturedPoses  ImagePose[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  session      DiagnosticSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  images       CosmeticImage[]
+  inspections  CosmeticInspection[]
+
+  @@index([sessionId])
+  @@map("image_capture_sets")
+}
+
+model CosmeticImage {
+  id             String    @id @default(cuid())
+  organizationId String
+  captureSetId   String
+  pose           ImagePose
+  storageKey     String
+  url            String
+  width          Int
+  height         Int
+  qualityScore   Float?
+  capturedAt     DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  captureSet      ImageCaptureSet  @relation(fields: [captureSetId], references: [id], onDelete: Cascade)
+  detectedDefects DetectedDefect[]
+
+  @@index([captureSetId])
+  @@map("cosmetic_images")
+}
+
+/// One inference run over a capture set. 1:N off the capture set so a
+/// recapture/re-run doesn't destroy inspection history.
+model CosmeticInspection {
+  id             String           @id @default(cuid())
+  organizationId String
+  captureSetId   String
+  status         InspectionStatus @default(PENDING)
+  modelVersionId String
+  startedAt      DateTime         @default(now())
+  completedAt    DateTime?
+  failureReason  String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  captureSet       ImageCaptureSet    @relation(fields: [captureSetId], references: [id], onDelete: Cascade)
+  modelVersion     ModelVersion       @relation(fields: [modelVersionId], references: [id])
+  detectedDefects  DetectedDefect[]
+  aiPrediction     AIPrediction?
+  gradingResult    GradingResult?
+  reviewerFeedback ReviewerFeedback[]
+
+  @@index([captureSetId])
+  @@index([modelVersionId])
+  @@map("cosmetic_inspections")
+}
+
+/// One localized defect found on one image by the CV model.
+model DetectedDefect {
+  id                  String         @id @default(cuid())
+  organizationId      String
+  inspectionId        String
+  imageId             String
+  defectType          DefectType
+  severity            DefectSeverity
+  confidence          Float
+  /// Normalized [x, y, width, height] in 0-1 image-relative coordinates.
+  boundingBox         Float[]
+  dismissedByReviewer Boolean        @default(false)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  inspection   CosmeticInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  image        CosmeticImage      @relation(fields: [imageId], references: [id], onDelete: Cascade)
+
+  @@index([inspectionId])
+  @@index([imageId])
+  @@map("detected_defects")
+}
+
+/// The AI-proposed grading outcome, prior to any human override. 1:1 with
+/// CosmeticInspection.
+model AIPrediction {
+  id             String       @id @default(cuid())
+  organizationId String
+  inspectionId   String       @unique
+  modelVersionId String
+  suggestedGrade GradingLevel
+  confidence     Float
+  requiresReview Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  inspection       CosmeticInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  modelVersion     ModelVersion       @relation(fields: [modelVersionId], references: [id])
+  gradingResult    GradingResult?
+  reviewerFeedback ReviewerFeedback[]
+
+  @@index([modelVersionId])
+  @@map("ai_predictions")
+}
+
+/// The single authoritative grading outcome for a session. Always traceable
+/// to the AI prediction plus an optional human override.
+model GradingResult {
+  id                     String       @id @default(cuid())
+  organizationId         String
+  sessionId              String       @unique
+  inspectionId           String       @unique
+  aiPredictionId         String       @unique
+  aiSuggestedGrade       GradingLevel
+  aiConfidence           Float
+  finalGrade             GradingLevel
+  reviewStatus           ReviewStatus @default(PENDING)
+  wasOverridden          Boolean      @default(false)
+  reviewedByMembershipId String?
+  reviewedAt             DateTime?
+  overrideReason         String?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  organization         Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  session              DiagnosticSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  inspection           CosmeticInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  aiPrediction         AIPrediction       @relation(fields: [aiPredictionId], references: [id], onDelete: Cascade)
+  reviewedByMembership Membership?        @relation(fields: [reviewedByMembershipId], references: [id])
+
+  @@map("grading_results")
+}
+
+// =============================================================================
+// AI MODEL LIFECYCLE
+// =============================================================================
+
+/// Global (not tenant-scoped): one trained model serves every organization.
+model ModelVersion {
+  id          String     @id @default(cuid())
+  name        String
+  version     String
+  stage       ModelStage @default(TRAINING)
+  metrics     Json       @default("{}")
+  artifactUri String
+  promotedAt  DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  inspections            CosmeticInspection[]
+  aiPredictions          AIPrediction[]
+  retrainingJobsAsBase   RetrainingJob[]      @relation("RetrainingBaseModel")
+  retrainingJobsAsResult RetrainingJob[]      @relation("RetrainingResultModel")
+
+  @@unique([name, version])
+  @@map("model_versions")
+}
+
+/// Structured feedback a reviewer leaves on an AI prediction; the corpus
+/// consumed by RetrainingJob runs.
+model ReviewerFeedback {
+  id                     String        @id @default(cuid())
+  organizationId         String
+  inspectionId           String
+  aiPredictionId         String
+  reviewedByMembershipId String
+  agreedWithPrediction   Boolean
+  correctedGrade         GradingLevel?
+  /// DefectCorrection[] blob — see packages/types/src/cosmetic.ts.
+  defectCorrections      Json          @default("[]")
+  notes                  String?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  organization         Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  inspection           CosmeticInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  aiPrediction         AIPrediction       @relation(fields: [aiPredictionId], references: [id], onDelete: Cascade)
+  reviewedByMembership Membership         @relation(fields: [reviewedByMembershipId], references: [id])
+
+  @@index([inspectionId])
+  @@map("reviewer_feedback")
+}
+
+/// Global: a queued/executed model retraining run.
+model RetrainingJob {
+  id                      String              @id @default(cuid())
+  status                  RetrainingJobStatus @default(QUEUED)
+  triggeredByMembershipId String?
+  baseModelVersionId      String
+  resultingModelVersionId String?
+  feedbackSampleCount     Int                 @default(0)
+  startedAt               DateTime?
+  completedAt             DateTime?
+  failureReason           String?
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+
+  triggeredByMembership Membership?   @relation(fields: [triggeredByMembershipId], references: [id])
+  baseModelVersion      ModelVersion  @relation("RetrainingBaseModel", fields: [baseModelVersionId], references: [id])
+  resultingModelVersion ModelVersion? @relation("RetrainingResultModel", fields: [resultingModelVersionId], references: [id])
+
+  @@map("retraining_jobs")
+}
+
+// =============================================================================
+// REPORTS, AUDIT, COLLABORATION
+// =============================================================================
+
+model Report {
+  id                      String       @id @default(cuid())
+  organizationId          String
+  sessionId               String       @unique
+  status                  ReportStatus @default(DRAFT)
+  /// Denormalized ReportSummary snapshot — see packages/types/src/reports.ts.
+  summary                 Json
+  finalizedByMembershipId String?
+  finalizedAt             DateTime?
+  pdfUrl                  String?
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+
+  organization          Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  session               DiagnosticSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  finalizedByMembership Membership?       @relation(fields: [finalizedByMembershipId], references: [id])
+
+  @@map("reports")
+}
+
+/// Immutable append-only audit trail. organizationId is nullable to allow
+/// platform-level (SUPER_ADMIN, cross-tenant) actions to be logged too.
+model AuditLog {
+  id                String      @id @default(cuid())
+  organizationId    String?
+  actorMembershipId String?
+  action            AuditAction
+  entityType        String
+  entityId          String
+  metadata          Json        @default("{}")
+  createdAt         DateTime    @default(now())
+
+  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actorMembership Membership?   @relation(fields: [actorMembershipId], references: [id])
+
+  @@index([organizationId, entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Comment {
+  id                 String            @id @default(cuid())
+  organizationId     String
+  entityType         CommentEntityType
+  entityId           String
+  authorMembershipId String
+  body               String
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  authorMembership Membership   @relation(fields: [authorMembershipId], references: [id])
+
+  @@index([entityType, entityId])
+  @@map("comments")
+}

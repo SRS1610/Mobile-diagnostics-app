@@ -1,6 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 
+import type { PrismaTransactionClient } from './prisma.types';
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
@@ -30,7 +32,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
    * Helper for services that need to run several writes atomically (e.g.
    * grading finalization + audit log + report snapshot).
    */
-  async withTransaction<T>(fn: (tx: Omit<PrismaClient, '$connect' | '$disconnect'>) => Promise<T>): Promise<T> {
+  async withTransaction<T>(fn: (tx: PrismaTransactionClient) => Promise<T>): Promise<T> {
     return this.$transaction((tx) => fn(tx));
   }
 }
