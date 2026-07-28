@@ -1,0 +1,16 @@
+{
+  "name": "@diagnostics/types",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared domain types, enums, and API contracts for the mobile-diagnostics platform",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "lint": "eslint . --ext .ts"
+  },
+  "devDependencies": {
+    "@diagnostics/config": "workspace:*",
+    "typescript": "^5.4.5"
+  }
+}
