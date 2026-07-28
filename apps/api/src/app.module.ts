@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import configuration from './config/configuration';
 import { validate } from './config/validation';
 import { PrismaModule } from './database/prisma.module';
+import { AIPredictionsModule } from './modules/ai-predictions/ai-predictions.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ButtonTestsModule } from './modules/button-tests/button-tests.module';
 import { ConnectivityTestsModule } from './modules/connectivity-tests/connectivity-tests.module';
@@ -15,7 +16,10 @@ import { GradingModule } from './modules/grading/grading.module';
 import { HardwareTestsModule } from './modules/hardware-tests/hardware-tests.module';
 import { ImageCaptureModule } from './modules/image-capture/image-capture.module';
 import { MembershipsModule } from './modules/memberships/memberships.module';
+import { ModelVersionsModule } from './modules/model-versions/model-versions.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { RetrainingModule } from './modules/retraining/retraining.module';
+import { ReviewerFeedbackModule } from './modules/reviewer-feedback/reviewer-feedback.module';
 import { SensorTestsModule } from './modules/sensor-tests/sensor-tests.module';
 import { StorageModule } from './modules/storage/storage.module';
 
@@ -41,9 +45,13 @@ import { StorageModule } from './modules/storage/storage.module';
     ImageCaptureModule,
     GradingModule,
     CosmeticInspectionsModule,
+    ModelVersionsModule,
+    AIPredictionsModule,
+    ReviewerFeedbackModule,
+    RetrainingModule,
     // Remaining feature modules are registered here as they're built out
-    // batch by batch (AI predictions/model lifecycle, reports, etc.) —
-    // see README for the build order.
+    // batch by batch (reports, audit logs, comments, dashboard) — see
+    // README for the build order.
   ],
 })
 export class AppModule {}
