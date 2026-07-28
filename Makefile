@@ -96,10 +96,10 @@ mobile-start:
 # --- CV service (Python) ------------------------------------------------------
 
 cv-service-install:
-	cd apps/cv-service && python3 -m venv .venv && . .venv/bin/activate && pip install --upgrade pip && pip install -r requirements.txt
+	cd apps/cv-service && python3 -m venv .venv && . .venv/bin/activate && pip install --upgrade pip && pip install -r requirements-dev.txt
 
 cv-service-dev:
 	cd apps/cv-service && . .venv/bin/activate && uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 cv-service-test:
-	cd apps/cv-service && . .venv/bin/activate && pytest
+	cd apps/cv-service && . .venv/bin/activate && pip install -q -r requirements-dev.txt && pytest
