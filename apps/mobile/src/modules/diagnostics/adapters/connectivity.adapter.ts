@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import * as Network from 'expo-network';
 
-import type { AutomatedTestAdapter, TestAdapter, UnsupportedTestAdapter } from '../types';
+import type { AutomatedTestAdapter, UnsupportedTestAdapter } from '../types';
 
 const wifiTestAdapter: AutomatedTestAdapter = {
   kind: 'AUTOMATED',
@@ -83,7 +83,7 @@ const usbTestAdapter = createUnsupportedAdapter(
   'No JS-level API exposes USB port/data-line state in Expo managed workflow.',
 );
 
-export const connectivityTestAdapters: TestAdapter[] = [
+export const connectivityTestAdapters: (AutomatedTestAdapter | UnsupportedTestAdapter)[] = [
   wifiTestAdapter,
   cellularTestAdapter,
   gpsTestAdapter,

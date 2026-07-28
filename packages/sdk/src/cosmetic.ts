@@ -1,6 +1,26 @@
-import type { CosmeticInspection, ImageCaptureSet } from '@diagnostics/types';
+import type {
+  AIPrediction,
+  CosmeticImage,
+  CosmeticInspection,
+  DetectedDefect,
+  GradingResult,
+  ImageCaptureSet,
+} from '@diagnostics/types';
 
 import type { ApiClient } from './client';
+
+/** apps/api always returns the capture set together with its images. */
+export interface ImageCaptureSetWithImages extends ImageCaptureSet {
+  images: CosmeticImage[];
+}
+
+/** apps/api's cosmetic-inspections endpoints always include these nested relations. */
+export interface CosmeticInspectionWithDetails extends CosmeticInspection {
+  detectedDefects: DetectedDefect[];
+  aiPrediction: AIPrediction | null;
+  gradingResult: GradingResult | null;
+  captureSet: ImageCaptureSetWithImages;
+}
 
 export interface RequestUploadUrlInput {
   sessionId: string;
@@ -27,7 +47,7 @@ export interface RegisterImageInput {
 export class ImageCaptureApi {
   constructor(private readonly client: ApiClient) {}
 
-  getForSession(organizationId: string, sessionId: string): Promise<ImageCaptureSet> {
+  getForSession(organizationId: string, sessionId: string): Promise<ImageCaptureSetWithImages> {
     return this.client.get(`/image-capture/session/${sessionId}`, { organizationId });
   }
 
@@ -67,11 +87,11 @@ export interface ReviewInspectionInput {
 export class CosmeticInspectionsApi {
   constructor(private readonly client: ApiClient) {}
 
-  getById(organizationId: string, id: string): Promise<CosmeticInspection> {
+  getById(organizationId: string, id: string): Promise<CosmeticInspectionWithDetails> {
     return this.client.get(`/cosmetic-inspections/${id}`, { organizationId });
   }
 
-  trigger(organizationId: string, captureSetId: string): Promise<CosmeticInspection> {
+  trigger(organizationId: string, captureSetId: string): Promise<CosmeticInspectionWithDetails> {
     return this.client.post('/cosmetic-inspections/trigger', { captureSetId }, { organizationId });
   }
 
@@ -79,7 +99,7 @@ export class CosmeticInspectionsApi {
     organizationId: string,
     id: string,
     input: ReviewInspectionInput,
-  ): Promise<CosmeticInspection> {
+  ): Promise<CosmeticInspectionWithDetails> {
     return this.client.patch(`/cosmetic-inspections/${id}/review`, input, { organizationId });
   }
 }

@@ -1,6 +1,6 @@
 import type {
-  Device,
   DeviceModel,
+  DeviceWithModel,
   DiagnosticSession,
   PaginatedResponse,
   PaginationQuery,
@@ -51,15 +51,18 @@ export class DeviceModelsApi {
 export class DevicesApi {
   constructor(private readonly client: ApiClient) {}
 
-  list(organizationId: string, query?: PaginationQuery): Promise<PaginatedResponse<Device>> {
+  list(
+    organizationId: string,
+    query?: PaginationQuery,
+  ): Promise<PaginatedResponse<DeviceWithModel>> {
     return this.client.get('/devices', { organizationId, query: { ...query } });
   }
 
-  getById(organizationId: string, id: string): Promise<Device> {
+  getById(organizationId: string, id: string): Promise<DeviceWithModel> {
     return this.client.get(`/devices/${id}`, { organizationId });
   }
 
-  create(organizationId: string, input: CreateDeviceInput): Promise<Device> {
+  create(organizationId: string, input: CreateDeviceInput): Promise<DeviceWithModel> {
     return this.client.post('/devices', input, { organizationId });
   }
 }

@@ -1,6 +1,6 @@
 import { Accelerometer, Barometer, Gyroscope, Magnetometer } from 'expo-sensors';
 
-import type { AutomatedTestAdapter, TestAdapter, UnsupportedTestAdapter } from '../types';
+import type { AutomatedTestAdapter, UnsupportedTestAdapter } from '../types';
 
 const SAMPLE_WINDOW_MS = 500;
 
@@ -81,7 +81,7 @@ const ambientLightTestAdapter: UnsupportedTestAdapter = {
     'expo-sensors’ LightSensor API is Android-only and inconsistent across OEMs; not wired up for this MVP.',
 };
 
-export const sensorTestAdapters: TestAdapter[] = [
+export const sensorTestAdapters: (AutomatedTestAdapter | UnsupportedTestAdapter)[] = [
   accelerometerTestAdapter,
   gyroscopeTestAdapter,
   magnetometerTestAdapter,
