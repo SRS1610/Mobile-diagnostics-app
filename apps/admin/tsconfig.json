@@ -11,6 +11,7 @@
     "incremental": true,
     "noEmit": true,
     "plugins": [{ "name": "next" }],
+    "types": ["react", "jest", "node", "@testing-library/jest-dom"],
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]

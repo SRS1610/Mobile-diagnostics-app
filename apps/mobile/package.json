@@ -40,11 +40,19 @@
   "devDependencies": {
     "@babel/core": "^7.24.7",
     "@diagnostics/config": "workspace:*",
+    "@types/jest": "^29.5.12",
     "@types/node": "^20.14.2",
     "@types/react": "~18.2.79",
     "babel-preset-expo": "~11.0.10",
     "jest": "^29.7.0",
     "jest-expo": "~51.0.2",
     "typescript": "^5.4.5"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "testPathIgnorePatterns": ["/node_modules/", "/.expo/"],
+    "transformIgnorePatterns": [
+      "node_modules/(?!(?:\\.pnpm/[^/]+/node_modules/)?(?:(jest-)?react-native|@react-native|expo(nent)?|@expo(nent)?|@unimodules|unimodules|sentry-expo|native-base|@react-navigation|@sentry/.*))"
+    ]
   }
 }
