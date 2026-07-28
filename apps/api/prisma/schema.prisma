@@ -279,7 +279,9 @@ model Role {
 model Membership {
   id             String           @id @default(cuid())
   organizationId String
-  userId         String
+  /// Nullable: an invited-but-not-yet-registered member has no User row yet.
+  /// Set once the invitee completes registration via inviteToken.
+  userId         String?
   roleId         String
   status         MembershipStatus @default(INVITED)
   invitedEmail   String?
@@ -289,7 +291,7 @@ model Membership {
   updatedAt      DateTime         @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
   role         Role         @relation(fields: [roleId], references: [id])
 
   createdSessions     DiagnosticSession[]

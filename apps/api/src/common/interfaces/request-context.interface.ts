@@ -1,6 +1,5 @@
-import type { Request } from 'express';
-
 import type { Role } from '@diagnostics/types';
+import type { Request } from 'express';
 
 /**
  * Populated onto `request.context` by JwtAuthGuard + TenantGuard. Every

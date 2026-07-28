@@ -4,6 +4,9 @@ import { ConfigModule } from '@nestjs/config';
 import configuration from './config/configuration';
 import { validate } from './config/validation';
 import { PrismaModule } from './database/prisma.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { MembershipsModule } from './modules/memberships/memberships.module';
+import { OrganizationsModule } from './modules/organizations/organizations.module';
 
 @Module({
   imports: [
@@ -13,9 +16,12 @@ import { PrismaModule } from './database/prisma.module';
       validate,
     }),
     PrismaModule,
-    // Feature modules are registered here as they're built out batch by
-    // batch (auth, organizations, devices, diagnostics, cosmetic pipeline,
-    // reports, etc.) — see README for the build order.
+    AuthModule,
+    OrganizationsModule,
+    MembershipsModule,
+    // Remaining feature modules are registered here as they're built out
+    // batch by batch (devices, diagnostics, cosmetic pipeline, reports,
+    // etc.) — see README for the build order.
   ],
 })
 export class AppModule {}
