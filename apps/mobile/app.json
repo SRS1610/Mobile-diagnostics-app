@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Diagnostics Technician",
+    "slug": "diagnostics-technician",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0F172A",
+    "platforms": ["android", "ios"],
+    "android": {
+      "package": "com.diagnostics.technician",
+      "backgroundColor": "#0F172A",
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "BLUETOOTH_CONNECT",
+        "VIBRATE"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.diagnostics.technician",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Camera access is required to capture cosmetic inspection photos.",
+        "NSMicrophoneUsageDescription": "Microphone access is required for the audio hardware test."
+      }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera to capture cosmetic inspection photos."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "00000000-0000-0000-0000-000000000000"
+      }
+    }
+  }
+}
