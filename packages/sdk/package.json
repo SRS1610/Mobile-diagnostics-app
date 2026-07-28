@@ -1,0 +1,19 @@
+{
+  "name": "@diagnostics/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Typed API client for apps/api, shared by apps/mobile and apps/admin",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "lint": "eslint . --ext .ts"
+  },
+  "dependencies": {
+    "@diagnostics/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@diagnostics/config": "workspace:*",
+    "typescript": "^5.4.5"
+  }
+}
