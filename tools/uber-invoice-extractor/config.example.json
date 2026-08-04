@@ -1,0 +1,16 @@
+{
+  "from_date": "2024-01-01",
+  "to_date": "2025-01-01",
+  "output_path": "Uber_Trips.xlsx",
+  "invoices_dir": "invoices",
+  "state_file": "data/progress.json",
+  "session_file": "data/session_state.json",
+  "headless": false,
+  "max_trips": null,
+  "retry_attempts": 3,
+  "scroll_pause_seconds": 1.2,
+  "debug": false,
+  "resume": true,
+  "trips_url": "https://riders.uber.com/trips",
+  "login_url": "https://auth.uber.com/login"
+}

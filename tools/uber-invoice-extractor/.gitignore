@@ -1,0 +1,15 @@
+# Secrets / local config
+.env
+config.json
+
+# Session cookies, resumable progress, downloaded invoices, generated Excel
+data/*
+!data/.gitkeep
+invoices/*.pdf
+*.xlsx
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
