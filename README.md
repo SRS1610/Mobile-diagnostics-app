@@ -39,18 +39,18 @@ packages/
 ## Stack
 
 - **Monorepo:** Turborepo + pnpm workspaces
-- **Backend:** NestJS, Prisma, PostgreSQL, Redis, BullMQ
+- **Backend:** NestJS, Prisma, Redis, BullMQ
 - **Mobile:** React Native (Expo), Android-first
 - **Admin:** Next.js (App Router), Tailwind CSS, shadcn/ui
 - **CV service:** FastAPI, Python, PyTorch (behind a swappable model-registry abstraction)
-- **Object storage:** S3-compatible (MinIO in dev)
+- **Postgres, Auth, and object storage:** Supabase
 
 ## Getting started (dev)
 
 ```bash
 pnpm install
-cp .env.example .env
-docker compose up -d postgres redis minio
+cp .env.example .env   # fill in the Supabase DATABASE_URL/DIRECT_URL and SUPABASE_* keys — see docs/testing.md
+docker compose up -d redis
 pnpm --filter api db:generate
 pnpm --filter api db:migrate
 pnpm --filter api db:seed

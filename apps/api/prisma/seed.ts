@@ -1,7 +1,43 @@
 import { PrismaClient, RoleName } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
+import { createClient } from '@supabase/supabase-js';
 
 const prisma = new PrismaClient();
+
+const SEED_ADMIN_EMAIL = 'admin@demo-refurb-co.test';
+const SEED_ADMIN_PASSWORD = 'ChangeMe123!';
+
+// Credentials live in Supabase Auth now, not this database — see
+// apps/api/src/modules/auth/auth.service.ts. Requires SUPABASE_URL and
+// SUPABASE_SERVICE_ROLE_KEY (apps/api/.env).
+const supabaseAdmin = createClient(
+  process.env.SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { autoRefreshToken: false, persistSession: false } },
+);
+
+/**
+ * Re-running the seed shouldn't fail on "user already registered" — looks
+ * the auth user up by email first (via raw SQL, since supabase-js's admin
+ * API has no getUserByEmail) and only creates one if missing.
+ */
+async function ensureSeedAuthUser(): Promise<string> {
+  const existing = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT id FROM auth.users WHERE email = ${SEED_ADMIN_EMAIL} LIMIT 1
+  `;
+  if (existing[0]) {
+    return existing[0].id;
+  }
+
+  const { data, error } = await supabaseAdmin.auth.admin.createUser({
+    email: SEED_ADMIN_EMAIL,
+    password: SEED_ADMIN_PASSWORD,
+    email_confirm: true,
+  });
+  if (error || !data.user) {
+    throw new Error(`Failed to create seed auth user: ${error?.message ?? 'unknown error'}`);
+  }
+  return data.user.id;
+}
 
 const ROLE_SEEDS: Array<{ name: RoleName; description: string; permissions: string[] }> = [
   {
@@ -62,14 +98,14 @@ async function main(): Promise<void> {
     },
   });
 
-  const passwordHash = await bcrypt.hash('ChangeMe123!', 10);
+  const authUserId = await ensureSeedAuthUser();
 
   const adminUser = await prisma.user.upsert({
-    where: { email: 'admin@demo-refurb-co.test' },
+    where: { email: SEED_ADMIN_EMAIL },
     update: {},
     create: {
-      email: 'admin@demo-refurb-co.test',
-      passwordHash,
+      id: authUserId,
+      email: SEED_ADMIN_EMAIL,
       fullName: 'Demo Org Admin',
     },
   });

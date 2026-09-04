@@ -21,7 +21,14 @@ interface SessionState {
     activeOrganizationId: string | null;
     tokens: AuthTokens;
   }) => Promise<void>;
-  setActiveOrganization: (organizationId: string, tokens: AuthTokens) => Promise<void>;
+  /**
+   * POST /auth/select-organization only validates membership now — it
+   * doesn't re-issue tokens (Supabase, not this API, signs them; see
+   * SelectOrganizationResponse in @diagnostics/types). The existing tokens
+   * stay valid; only the locally-tracked active org changes, and every SDK
+   * call site is expected to pass it through as X-Organization-Id.
+   */
+  setActiveOrganization: (organizationId: string) => void;
   clear: () => Promise<void>;
 }
 
@@ -60,16 +67,8 @@ export const useSessionStore = create<SessionState>((set) => ({
     });
   },
 
-  setActiveOrganization: async (organizationId, tokens) => {
-    await Promise.all([
-      SecureStore.setItemAsync(ACCESS_TOKEN_KEY, tokens.accessToken),
-      SecureStore.setItemAsync(REFRESH_TOKEN_KEY, tokens.refreshToken),
-    ]);
-    set({
-      activeOrganizationId: organizationId,
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
-    });
+  setActiveOrganization: (organizationId) => {
+    set({ activeOrganizationId: organizationId });
   },
 
   clear: async () => {

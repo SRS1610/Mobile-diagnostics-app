@@ -15,7 +15,7 @@ help:
 	@echo "  make type-check         Type-check every TypeScript app/package"
 	@echo "  make clean              Remove build outputs across the workspace"
 	@echo ""
-	@echo "  make docker-up          Start Postgres, Redis, and MinIO via Docker Compose"
+	@echo "  make docker-up          Start Redis via Docker Compose (Postgres/Auth/Storage are Supabase-hosted)"
 	@echo "  make docker-down        Stop and remove those containers"
 	@echo "  make docker-logs        Tail logs for the Docker Compose stack"
 	@echo ""
@@ -57,7 +57,7 @@ clean:
 # --- Infra -------------------------------------------------------------------
 
 docker-up:
-	docker compose up -d postgres redis minio
+	docker compose up -d redis
 
 docker-down:
 	docker compose down

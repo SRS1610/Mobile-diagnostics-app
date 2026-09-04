@@ -1,23 +1,6 @@
 name: mobile-diagnostics
 
 services:
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-diagnostics}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-diagnostics}
-      POSTGRES_DB: ${POSTGRES_DB:-diagnostics}
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-diagnostics}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -27,24 +10,6 @@ services:
       - redis-data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  minio:
-    image: minio/minio:latest
-    restart: unless-stopped
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-diagnostics}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-diagnostics-secret}
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - minio-data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -64,21 +29,22 @@ services:
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
-        condition: service_healthy
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql://diagnostics:diagnostics@postgres:5432/diagnostics?schema=public}
+      # Postgres and object storage are Supabase-hosted now (see
+      # apps/api/.env.example) — no local defaults to fall back to, these
+      # must be set in the environment/.env file.
+      DATABASE_URL: ${DATABASE_URL}
+      DIRECT_URL: ${DIRECT_URL}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
-      S3_ENDPOINT: http://minio:9000
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-diagnostics-media}
       CV_SERVICE_URL: http://cv-service:8000
     ports:
       - "${API_PORT:-3000}:3000"
 
 volumes:
-  postgres-data:
   redis-data:
-  minio-data:

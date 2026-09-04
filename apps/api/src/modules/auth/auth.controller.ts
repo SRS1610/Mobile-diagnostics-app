@@ -1,4 +1,4 @@
-import type { LoginResponse, RegisterResponse } from '@diagnostics/types';
+import type { LoginResponse, RegisterResponse, SelectOrganizationResponse } from '@diagnostics/types';
 import { Body, Controller, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
 import { IsString } from 'class-validator';
 
@@ -44,7 +44,10 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   @Post('select-organization')
-  selectOrganization(@Req() request: AuthenticatedRequest, @Body() dto: SelectOrganizationDto) {
+  selectOrganization(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: SelectOrganizationDto,
+  ): Promise<SelectOrganizationResponse> {
     const jwtUser = request.user as unknown as JwtPayload;
     return this.authService.selectOrganization(jwtUser.sub, dto.organizationId);
   }

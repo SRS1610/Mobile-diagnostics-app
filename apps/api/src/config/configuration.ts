@@ -14,19 +14,13 @@ export interface AppConfig {
   redis: {
     url: string;
   };
-  jwt: {
-    accessSecret: string;
-    refreshSecret: string;
-    accessTtl: string;
-    refreshTtl: string;
+  supabase: {
+    url: string;
+    anonKey: string;
+    serviceRoleKey: string;
   };
   storage: {
-    endpoint: string;
-    region: string;
-    accessKeyId: string;
-    secretAccessKey: string;
     bucketName: string;
-    forcePathStyle: boolean;
   };
   cvService: {
     url: string;
@@ -45,19 +39,15 @@ export default (): AppConfig => ({
   redis: {
     url: process.env.REDIS_URL ?? 'redis://localhost:6379',
   },
-  jwt: {
-    accessSecret: process.env.JWT_ACCESS_SECRET ?? '',
-    refreshSecret: process.env.JWT_REFRESH_SECRET ?? '',
-    accessTtl: process.env.JWT_ACCESS_TTL ?? '900s',
-    refreshTtl: process.env.JWT_REFRESH_TTL ?? '30d',
+  supabase: {
+    url: process.env.SUPABASE_URL ?? '',
+    anonKey: process.env.SUPABASE_ANON_KEY ?? '',
+    // Server-only — never exposed to apps/mobile or apps/admin. Bypasses
+    // RLS and can call auth.admin.*; see SupabaseService.
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
   },
   storage: {
-    endpoint: process.env.S3_ENDPOINT ?? 'http://localhost:9000',
-    region: process.env.S3_REGION ?? 'us-east-1',
-    accessKeyId: process.env.S3_ACCESS_KEY_ID ?? '',
-    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? '',
-    bucketName: process.env.S3_BUCKET_NAME ?? 'diagnostics-media',
-    forcePathStyle: (process.env.S3_FORCE_PATH_STYLE ?? 'true') === 'true',
+    bucketName: process.env.SUPABASE_STORAGE_BUCKET ?? 'diagnostics-media',
   },
   cvService: {
     url: process.env.CV_SERVICE_URL ?? 'http://localhost:8000',

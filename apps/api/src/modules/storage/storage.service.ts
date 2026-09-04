@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+
+import { SupabaseService } from '../supabase/supabase.service';
 
 import type { CreateUploadUrlDto } from './dto/create-upload-url.dto';
 
-const UPLOAD_URL_TTL_SECONDS = 15 * 60;
+const SIGNED_URL_TTL_SECONDS = 15 * 60;
 
 export interface UploadUrlResult {
   uploadUrl: string;
@@ -16,57 +16,66 @@ export interface UploadUrlResult {
 }
 
 /**
- * Thin abstraction over S3-compatible object storage (MinIO in dev, any
- * S3-compatible provider in prod). Every consumer goes through this service
- * rather than touching the S3 SDK directly, so swapping providers or adding
- * e.g. virus scanning stays a one-file change.
+ * Thin abstraction over Supabase Storage. Every consumer goes through this
+ * service rather than touching the Supabase client directly, so swapping
+ * providers or adding e.g. virus scanning stays a one-file change.
+ *
+ * The bucket (see SUPABASE_STORAGE_BUCKET) is created public — cosmetic
+ * capture images need a stable, unauthenticated URL for the CV service and
+ * admin/mobile clients to fetch directly, the same assumption the prior
+ * MinIO setup made. Presigned upload URLs still gate who can *write*.
  */
 @Injectable()
 export class StorageService {
-  private readonly client: S3Client;
   private readonly bucketName: string;
-  private readonly publicBaseUrl: string;
 
-  constructor(private readonly configService: ConfigService) {
-    const endpoint = this.configService.get<string>('storage.endpoint')!;
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly supabase: SupabaseService,
+  ) {
     this.bucketName = this.configService.get<string>('storage.bucketName')!;
-    this.publicBaseUrl = `${endpoint}/${this.bucketName}`;
-
-    this.client = new S3Client({
-      endpoint,
-      region: this.configService.get<string>('storage.region'),
-      forcePathStyle: this.configService.get<boolean>('storage.forcePathStyle'),
-      credentials: {
-        accessKeyId: this.configService.get<string>('storage.accessKeyId')!,
-        secretAccessKey: this.configService.get<string>('storage.secretAccessKey')!,
-      },
-    });
   }
 
   async createUploadUrl(dto: CreateUploadUrlDto): Promise<UploadUrlResult> {
     const sanitizedFileName = dto.fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
     const storageKey = `${dto.category}/${randomUUID()}-${sanitizedFileName}`;
 
-    const command = new PutObjectCommand({
-      Bucket: this.bucketName,
-      Key: storageKey,
-      ContentType: dto.contentType,
-    });
+    const { data, error } = await this.supabase.admin.storage
+      .from(this.bucketName)
+      .createSignedUploadUrl(storageKey);
 
-    const uploadUrl = await getSignedUrl(this.client, command, {
-      expiresIn: UPLOAD_URL_TTL_SECONDS,
-    });
+    if (error || !data) {
+      throw new InternalServerErrorException(
+        `Failed to create a signed upload URL: ${error?.message ?? 'unknown error'}`,
+      );
+    }
 
-    return { uploadUrl, storageKey, expiresInSeconds: UPLOAD_URL_TTL_SECONDS };
+    return {
+      uploadUrl: data.signedUrl,
+      storageKey,
+      expiresInSeconds: SIGNED_URL_TTL_SECONDS,
+    };
   }
 
   async createDownloadUrl(storageKey: string): Promise<string> {
-    const command = new GetObjectCommand({ Bucket: this.bucketName, Key: storageKey });
-    return getSignedUrl(this.client, command, { expiresIn: UPLOAD_URL_TTL_SECONDS });
+    const { data, error } = await this.supabase.admin.storage
+      .from(this.bucketName)
+      .createSignedUrl(storageKey, SIGNED_URL_TTL_SECONDS);
+
+    if (error || !data) {
+      throw new InternalServerErrorException(
+        `Failed to create a signed download URL: ${error?.message ?? 'unknown error'}`,
+      );
+    }
+
+    return data.signedUrl;
   }
 
-  /** Stable public URL for a stored object (bucket is expected to allow read access). */
+  /** Stable public URL for a stored object (bucket is created public — see class doc). */
   getPublicUrl(storageKey: string): string {
-    return `${this.publicBaseUrl}/${storageKey}`;
+    const {
+      data: { publicUrl },
+    } = this.supabase.admin.storage.from(this.bucketName).getPublicUrl(storageKey);
+    return publicUrl;
   }
 }

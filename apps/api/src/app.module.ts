@@ -26,6 +26,7 @@ import { RetrainingModule } from './modules/retraining/retraining.module';
 import { ReviewerFeedbackModule } from './modules/reviewer-feedback/reviewer-feedback.module';
 import { SensorTestsModule } from './modules/sensor-tests/sensor-tests.module';
 import { StorageModule } from './modules/storage/storage.module';
+import { SupabaseModule } from './modules/supabase/supabase.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { StorageModule } from './modules/storage/storage.module';
       validate,
     }),
     PrismaModule,
+    SupabaseModule,
     AuthModule,
     OrganizationsModule,
     MembershipsModule,

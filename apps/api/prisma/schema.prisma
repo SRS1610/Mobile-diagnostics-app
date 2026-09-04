@@ -7,8 +7,14 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  // DATABASE_URL: Supabase's pooled connection string (port 6543, pgbouncer)
+  // — used at runtime by the app. DIRECT_URL: the unpooled connection
+  // (port 5432) — required by `prisma migrate` because migrations use
+  // session-level features pgbouncer's transaction pooling doesn't support.
+  // Both come from Supabase Dashboard > Project Settings > Database.
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 // =============================================================================
@@ -243,14 +249,18 @@ model OrganizationSettings {
   @@map("organization_settings")
 }
 
+/// `id` is NOT app-generated — it must equal the id of the corresponding
+/// Supabase `auth.users` row (set explicitly by AuthService when creating
+/// both records together). Credentials themselves (password hash, sessions)
+/// live entirely in Supabase Auth; this table only holds the profile data
+/// and tenancy relations the rest of the schema needs to join against.
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  fullName     String
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id        String   @id
+  email     String   @unique
+  fullName  String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   memberships Membership[]
 

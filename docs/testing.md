@@ -5,18 +5,48 @@ each app in this monorepo.
 
 ## 1. Install and start infra
 
+Postgres, Auth, and object storage are Supabase-hosted — there's no local
+Postgres/MinIO to run. Redis (for BullMQ) is the only thing docker-compose
+still starts locally.
+
 ```bash
 pnpm install
-make docker-up          # Postgres, Redis, MinIO via Docker Compose
+cp .env.example .env
+```
+
+Fill in `.env` (and `apps/api/.env`, copied from `apps/api/.env.example`)
+from your Supabase project:
+
+- `DATABASE_URL` / `DIRECT_URL` — Dashboard > Project Settings > Database
+  (pooled port 6543 for `DATABASE_URL`, direct port 5432 for `DIRECT_URL`,
+  which `prisma migrate` needs).
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` —
+  Dashboard > Project Settings > API. The service-role key is server-only —
+  never ship it to apps/mobile or apps/admin.
+
+Then:
+
+```bash
+make docker-up          # Redis via Docker Compose
 make db-generate
 make db-migrate
 make db-seed
 ```
 
-The seed script creates a demo tenant with a seeded admin login:
+`prisma migrate` doesn't touch Supabase Storage, so on a fresh project
+create the `diagnostics-media` bucket once (Dashboard > Storage > New
+bucket, marked **public** — cosmetic capture images need a stable URL the
+CV service and clients can fetch directly) before running `db-seed`.
+
+`db-seed` creates a demo tenant with a seeded admin login:
 
 - Email: `admin@demo-refurb-co.test`
 - Password: `ChangeMe123!`
+
+Credentials for that login live in Supabase Auth, not the app database —
+`db-seed` creates the Supabase auth user via the admin API (needs
+`SUPABASE_SERVICE_ROLE_KEY`) and mirrors a matching `public.users` row keyed
+by the same id.
 
 ## 2. Automated tests
 

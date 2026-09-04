@@ -66,11 +66,29 @@ export interface RefreshTokenResponse {
   tokens: AuthTokens;
 }
 
-/** Shape encoded into the signed JWT access token. */
+/**
+ * POST /auth/select-organization no longer re-issues tokens: Supabase Auth
+ * (not this API) signs the access token, so it can't be re-signed with a
+ * different embedded organization claim. This endpoint only validates that
+ * the caller has an active membership in the requested organization; the
+ * client is expected to send that organization id as `X-Organization-Id` on
+ * every subsequent request (see TenantGuard) — the SDK already threads it
+ * through per-call, not via the token.
+ */
+export interface SelectOrganizationResponse {
+  session: AuthSession;
+}
+
+/**
+ * Shape of the JWT access token as consumed by this API. Since auth moved
+ * to Supabase, this token is issued by Supabase (verified against its
+ * JWKS) rather than self-signed — `organizationId`/`role` are never
+ * present in it; TenantGuard derives both per-request from the database
+ * plus the `X-Organization-Id` header instead.
+ */
 export interface JwtPayload {
   sub: string; // user id
   email: string;
-  /** Present once an organization context has been selected. */
   organizationId?: string;
   role?: Role;
   iat?: number;

@@ -18,8 +18,8 @@ export function OrgSelectScreen({ navigation }: Props) {
   async function handleSelect(membership: AuthMembership) {
     setSelectingId(membership.organizationId);
     try {
-      const { tokens } = await api.auth.selectOrganization(membership.organizationId);
-      await setActiveOrganization(membership.organizationId, tokens);
+      await api.auth.selectOrganization(membership.organizationId);
+      setActiveOrganization(membership.organizationId);
       navigation.reset({ index: 0, routes: [{ name: 'DeviceIntake' }] });
     } finally {
       setSelectingId(null);

@@ -6,6 +6,7 @@ import type {
   RefreshTokenResponse,
   RegisterRequest,
   RegisterResponse,
+  SelectOrganizationResponse,
 } from '@diagnostics/types';
 
 import type { ApiClient } from './client';
@@ -58,7 +59,9 @@ export class AuthApi {
     );
   }
 
-  selectOrganization(organizationId: string): Promise<LoginResponse> {
-    return this.client.post<LoginResponse>('/auth/select-organization', { organizationId });
+  selectOrganization(organizationId: string): Promise<SelectOrganizationResponse> {
+    return this.client.post<SelectOrganizationResponse>('/auth/select-organization', {
+      organizationId,
+    });
   }
 }

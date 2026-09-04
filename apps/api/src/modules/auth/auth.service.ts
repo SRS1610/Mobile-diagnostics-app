@@ -5,28 +5,36 @@ import type {
   LoginResponse,
   RegisterResponse,
   Role,
+  SelectOrganizationResponse,
 } from '@diagnostics/types';
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt';
 
 import { PrismaService } from '../../database/prisma.service';
 import { MembershipsService } from '../memberships/memberships.service';
 import { OrganizationsService } from '../organizations/organizations.service';
+import { SupabaseService } from '../supabase/supabase.service';
 
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
-import type { JwtPayload } from './interfaces/jwt-payload.interface';
 
-const PASSWORD_SALT_ROUNDS = 10;
+interface SupabaseSessionLike {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+}
 
+/**
+ * Credentials themselves — hashing, verification, session/token issuance —
+ * are entirely Supabase Auth's job now (see SupabaseService). This service
+ * only owns what's specific to this platform: mirroring a `public.users`
+ * profile row keyed by the same id, and building the org/role-membership
+ * view (AuthSession) that TenantGuard and the client apps need.
+ */
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    private readonly supabase: SupabaseService,
     private readonly organizationsService: OrganizationsService,
     private readonly membershipsService: MembershipsService,
   ) {}
@@ -37,9 +45,17 @@ export class AuthService {
       throw new ConflictException('An account with this email already exists');
     }
 
-    const passwordHash = await bcrypt.hash(dto.password, PASSWORD_SALT_ROUNDS);
+    const { data, error } = await this.supabase.admin.auth.admin.createUser({
+      email: dto.email,
+      password: dto.password,
+      email_confirm: true,
+    });
+    if (error || !data.user) {
+      throw new ConflictException(error?.message ?? 'Could not create account');
+    }
+
     const user = await this.prisma.user.create({
-      data: { email: dto.email, passwordHash, fullName: dto.fullName },
+      data: { id: data.user.id, email: dto.email, fullName: dto.fullName },
     });
 
     if (dto.inviteToken) {
@@ -50,57 +66,61 @@ export class AuthService {
       throw new ConflictException('Either inviteToken or organizationName is required to register');
     }
 
-    const session = await this.buildSession(user.id);
-    const tokens = this.issueTokensForSession(user.id, user.email, session);
-
-    return { session, tokens };
+    return this.signInAndBuildResponse(dto.email, dto.password);
   }
 
   async login(dto: LoginDto): Promise<LoginResponse> {
-    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (!user || !user.isActive) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    const passwordMatches = await bcrypt.compare(dto.password, user.passwordHash);
-    if (!passwordMatches) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    const session = await this.buildSession(user.id);
-    const tokens = this.issueTokensForSession(user.id, user.email, session);
-
-    return { session, tokens };
+    return this.signInAndBuildResponse(dto.email, dto.password);
   }
 
-  /** Re-issues tokens scoped to a specific organization the user belongs to. */
+  /**
+   * Validates the requested org is one the caller actively belongs to.
+   * Doesn't re-issue tokens — see SelectOrganizationResponse's doc comment
+   * in @diagnostics/types for why.
+   */
   async selectOrganization(
     userId: string,
     organizationId: string,
-  ): Promise<{ session: AuthSession; tokens: AuthTokens }> {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  ): Promise<SelectOrganizationResponse> {
     const session = await this.buildSession(userId, organizationId);
 
     if (session.activeOrganizationId !== organizationId) {
       throw new UnauthorizedException('No active membership in the requested organization');
     }
 
-    const tokens = this.issueTokensForSession(userId, user.email, session);
-    return { session, tokens };
+    return { session };
   }
 
   async refresh(refreshToken: string): Promise<{ tokens: AuthTokens }> {
-    let payload: JwtPayload;
-    try {
-      payload = this.jwtService.verify<JwtPayload>(refreshToken, {
-        secret: this.configService.get<string>('jwt.refreshSecret'),
-      });
-    } catch {
+    const { data, error } = await this.supabase.anon.auth.refreshSession({
+      refresh_token: refreshToken,
+    });
+    if (error || !data.session) {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
-    const tokens = this.signTokenPair(payload);
-    return { tokens };
+    return { tokens: this.mapTokens(data.session) };
+  }
+
+  private async signInAndBuildResponse(
+    email: string,
+    password: string,
+  ): Promise<{ session: AuthSession; tokens: AuthTokens }> {
+    const { data, error } = await this.supabase.anon.auth.signInWithPassword({ email, password });
+    if (error || !data.session || !data.user) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    // Supabase already verified the password; this is an app-level
+    // activation gate (e.g. an org admin suspending a member) layered on
+    // top, not a second credential check.
+    const profile = await this.prisma.user.findUnique({ where: { id: data.user.id } });
+    if (!profile || !profile.isActive) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    const session = await this.buildSession(data.user.id);
+    return { session, tokens: this.mapTokens(data.session) };
   }
 
   private async buildSession(
@@ -138,47 +158,11 @@ export class AuthService {
     };
   }
 
-  private issueTokensForSession(userId: string, email: string, session: AuthSession): AuthTokens {
-    const activeMembership = session.memberships.find(
-      (m) => m.organizationId === session.activeOrganizationId,
-    );
-
-    const payload: JwtPayload = {
-      sub: userId,
-      email,
-      organizationId: activeMembership?.organizationId,
-      role: activeMembership?.role,
+  private mapTokens(session: SupabaseSessionLike): AuthTokens {
+    return {
+      accessToken: session.access_token,
+      refreshToken: session.refresh_token,
+      expiresIn: session.expires_in,
     };
-
-    return this.signTokenPair(payload);
-  }
-
-  private signTokenPair(payload: JwtPayload): AuthTokens {
-    // Strip prior iat/exp so re-signing (e.g. on refresh) doesn't reuse them.
-    const { sub, email, organizationId, role } = payload;
-    const cleanPayload: JwtPayload = { sub, email, organizationId, role };
-
-    const accessTtl = this.configService.get<string>('jwt.accessTtl') ?? '900s';
-    const refreshTtl = this.configService.get<string>('jwt.refreshTtl') ?? '30d';
-
-    const accessToken = this.jwtService.sign(cleanPayload, {
-      secret: this.configService.get<string>('jwt.accessSecret'),
-      expiresIn: accessTtl,
-    });
-    const refreshToken = this.jwtService.sign(cleanPayload, {
-      secret: this.configService.get<string>('jwt.refreshSecret'),
-      expiresIn: refreshTtl,
-    });
-
-    return { accessToken, refreshToken, expiresIn: this.ttlToSeconds(accessTtl) };
-  }
-
-  private ttlToSeconds(ttl: string): number {
-    const match = /^(\d+)(s|m|h|d)$/.exec(ttl);
-    if (!match) return 900;
-    const rawValue = match[1]!;
-    const unit = match[2]!;
-    const multiplier: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400 };
-    return parseInt(rawValue, 10) * (multiplier[unit] ?? 1);
   }
 }
